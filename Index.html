@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+    
+    <head>
+
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#07070d">
+
+        <title>Enigma</title>
+
+        <style>
+
+            :root {
+                --fundo: #07070d;
+                --texto: #e9e6f5;
+                --suave: #9a95b8;
+                --brilho: #8fb8ff;
+                --brilho2: #c79bff;
+            }
+
+            * { box-sizing: border-box; }
+
+            body {
+                background: radial-gradient(ellipse at 50% 20%, #151331 0%, #0a0a18 50%, var(--fundo) 100%);
+                color: var(--texto);
+                font-family: "Courier New", ui-monospace, monospace;
+                display: flex; flex-direction: column; align-items: center; justify-content: center;
+                min-height: 100vh; margin: 0; padding: 20px; text-align: center;
+                overflow-x: hidden;
+            }
+
+            /* céu estrelado */
+            #estrelas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+            /* névoa colorida lenta */
+            body::before, body::after {
+                content: ""; position: fixed; width: 60vmax; height: 60vmax; border-radius: 50%;
+                filter: blur(90px); opacity: .18; z-index: 0; pointer-events: none;
+                animation: flutuar 28s ease-in-out infinite alternate;
+            }
+            body::before { background: var(--brilho2); top: -25vmax; left: -15vmax; }
+            body::after  { background: var(--brilho);  bottom: -30vmax; right: -20vmax; animation-delay: -14s; }
+
+            @keyframes flutuar {
+                from { transform: translate(0, 0) scale(1); }
+                to   { transform: translate(6vmax, 4vmax) scale(1.15); }
+            }
+
+            main {
+                position: relative; z-index: 1;
+                width: min(560px, 100%);
+                padding: 36px 28px 32px;
+                background: rgba(18, 16, 38, .45);
+                border: 1px solid rgba(160, 150, 255, .18);
+                border-radius: 18px;
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                box-shadow: 0 0 60px rgba(120, 100, 255, .12), inset 0 0 30px rgba(255, 255, 255, .02);
+                animation: entrada 2.2s ease both;
+            }
+
+            @keyframes entrada {
+                from { opacity: 0; transform: translateY(14px); }
+                to   { opacity: 1; transform: none; }
+            }
+
+            h1 {
+                margin: 0 0 22px; font-weight: normal; font-size: clamp(1.5rem, 5vw, 2.1rem);
+                letter-spacing: .12em;
+                background: linear-gradient(90deg, var(--brilho), var(--brilho2), var(--brilho));
+                background-size: 200% auto;
+                -webkit-background-clip: text; background-clip: text;
+                -webkit-text-fill-color: transparent; color: transparent;
+                animation: brilhar 8s linear infinite;
+                filter: drop-shadow(0 0 12px rgba(143, 184, 255, .35));
+            }
+
+            @keyframes brilhar { to { background-position: 200% center; } }
+
+            form { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+            input, button {
+                font: inherit; padding: 12px 14px; color: var(--texto);
+                background: rgba(255, 255, 255, .05);
+                border: 1px solid rgba(160, 150, 255, .3);
+                border-radius: 10px; outline: none;
+                transition: border-color .3s, box-shadow .3s, background .3s, transform .15s;
+            }
+
+            input { flex: 1 1 220px; text-align: center; letter-spacing: .05em; }
+            input::placeholder { color: var(--suave); opacity: .7; }
+            input:focus { border-color: var(--brilho); box-shadow: 0 0 18px rgba(143, 184, 255, .3); background: rgba(255, 255, 255, .08); }
+
+            button { cursor: pointer; }
+            form button:hover { background: rgba(143, 184, 255, .18); border-color: var(--brilho); box-shadow: 0 0 18px rgba(143, 184, 255, .3); }
+            form button:active { transform: scale(.96); }
+
+            a { color: var(--brilho); text-underline-offset: 4px; }
+            a:hover { color: var(--brilho2); }
+
+            #resposta { margin-top: 24px; white-space: pre-wrap; line-height: 1.6; min-height: 1.6em; word-break: break-word; }
+            #resposta.aparecer { animation: surgir 1.6s ease; }
+            #resposta.erro { color: #ff9aa8; animation: tremer .45s; }
+
+            @keyframes tremer {
+                0%, 100% { transform: translateX(0); }
+                20% { transform: translateX(-8px); } 40% { transform: translateX(7px); }
+                60% { transform: translateX(-5px); } 80% { transform: translateX(3px); }
+            }
+
+            #dicas { min-height: 7em; margin-bottom: 20px; font-style: italic; color: var(--suave); line-height: 1.5; transition: opacity 2s; }
+            #dicas p { margin: 6px; animation: surgir 2s; }
+            #dicas.sumindo { opacity: 0; }
+
+            @keyframes surgir { from { opacity: 0; filter: blur(4px); } to { opacity: 1; filter: blur(0); } }
+
+            /* botão da música */
+            #som {
+                position: fixed; right: 16px; bottom: 16px; z-index: 5;
+                width: 46px; height: 46px; padding: 0; border-radius: 50%;
+                display: grid; place-items: center; font-size: 1.2rem;
+                background: rgba(18, 16, 38, .6); backdrop-filter: blur(6px);
+            }
+            #som:hover { border-color: var(--brilho); box-shadow: 0 0 18px rgba(143, 184, 255, .35); }
+            #som.tocando { border-color: var(--brilho); animation: pulso 3s ease-in-out infinite; }
+            #som.mudo::after { content: ""; position: absolute; width: 26px; height: 2px; background: var(--suave); transform: rotate(-45deg); }
+            @keyframes pulso { 0%, 100% { box-shadow: 0 0 0 rgba(143,184,255,0); } 50% { box-shadow: 0 0 20px rgba(143,184,255,.45); } }
+
+            @media (prefers-reduced-motion: reduce) {
+                *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
+            }
+
+        </style>
+
+    </head>
+
+
+
+    <body>
+
+        <canvas id="estrelas"></canvas>
+
+        <main>
+
+            <h1>Digite o segredo</h1>
+            <div id="dicas"></div>
+
+            <form id="form">
+
+                <input id="senha" autocomplete="off" placeholder="digite aqui">
+
+                <button>Enviar</button>
+
+            </form>
+
+            <div id="resposta"></div>
+
+        </main>
+
+        <button id="som" type="button" class="mudo" aria-label="Ligar ou desligar a música" title="Música ambiente">♪</button>
+
+        <script>
+
+
+            // Boa sorte tentando pegar as respostas direto do codigo fonte do site
+            // Estou a 5 universos paralelos a sua frente
+            const SEGREDOS = [
+
+            //Nome
+            "GSH7Q3wwivuiJNvDBcnA0A==.kEPN+K9OWXCGKj+p.nHvQFUD9kx5W8Gngb4R1+fg4fVWAAKC5/7jddVZmdmsD6lppMUwftBMwNA==",
+            "XNIy27hr8owSLQ7OyoCj5Q==.NLt0mCHLWz85g6bQ.X66yjgJGp56/CjhoZvJOdx/BTAEKr066m4CsI2rSKAgzNF4uGBVkFOiKFg==",
+            "NjHQbEGStUYCY+8uL6wkWw==.yeJw1+vu1+aYKX8O.udAK/Xd5r58fokEeYr5eX2NHGLBcZ0z//gCF8fOStCTzkRgkoCq/j08BJQ==",
+
+            // Sequncia Primal
+            // C0
+            "4VN4bpWm5+JKl57jFkYcGA==.3tt2SGI0/2h3MXZ9.3SAMWz1kzPLfhxzGeO8AM3JpSkA6cgSNfIr4yNHbYjJ4paWfpu69f/fcuSxoFyEgYkpONAyNql2DD91/S2wH1xMqqqjJzS1hnWUlogI1sg/NYvp3J4Jrnm2nRJasgnSAAfF7XmCF+bYHHPLcRLnqxw==",
+
+            // Al
+            "qXtyqisCiFsipZ+NGr4fcg==.6vh9tx1AvcjksFH0.E/fUqSg1e+abKbfDFIO8w8nt5K6GQW3xnEIWbhD+9SrKBiJ1xBoVGYtVMzrF3zTP1RwXzXtTlRUKImxyqNiIqz+/CQDnLbCYQasnZ5BX",
+
+            // EL
+            "RkZfGvq6nyPbsIxq9xcLyw==.rUkQ7OhRzvhlxjdW.D1RPguQkeOQgZlEUDyevGgoTamqpCka6MLOJRS9EQJQvfTk8DFt8WaYdUyXpf5ZdDauRrbquL8t230HmVymqigylf8AFPMPja2fuZYOwbc2KCWVlPbnkT02xehTBhpgqyvNRREC+F4KtCW238pJBNA==",
+
+            // SP
+            "M14mziC5bklKHppnSYJPKA==.v1hUORj4mUWEQwPw.t6MX41vTTLJf388+KwPxHjn5g/LF98a1GEzp73Po64fBxMjSGy2ks8eBxn8=",
+
+            // AC
+            "kpC71texXsqJXzPyws1T+Q==.nvY7WYzTQMD+un5f.j/3/J6PSXIHagFzn//SMksuQELHvb4E77D4zLbyRpSx2Vwmtvv9KEIlYZxQIWyfRrf0QieTAcpljsgWcoKh5ejOKcBQMu30UqpGfWHvFYMe1DjJHMD3w90phdU4SpRKzNXdX0fJL7pNnrZlXev40OA==",
+            "vzc9EmMJpJCw58UI3rJ4bA==.xfj02V5m4cPP9qYW.iSYZYC71L3SKw0fDAddRyGCLRl0kZnXbZeU/mVJMeW2+e1YAaMq/e3kBkMoCiYi1ASpL2XcapMEEHkDTY+efaSX1dPpIpHk2XnUlrUuOoxHOfoOGvlHfUh4HvEukCHlNf+cJFgVF/U6QXtL9daEIgA==",
+
+            // Means
+            "+dQNnDF6K0uOYmLF5tC2zQ==.h62dTjEAfq6Dy6Ue.ZBIrZkRYtIoqK444HkMeSWoL8MsdIdyUV5z6z81UikevFBMS73NPI4Ofi5Q=",
+
+            // Best
+            "EptebTFLBcZVMicNO4/UTw==.catigWi5Sm/W7izF.QUZAydNT9Iwsfw+00Dnloem8DHy8i9ydRpso2ElWzG6kxKKa",
+            "qOTKrt6L4jvIeqzps92fRw==.dhTG92MkYXV2bX8q.lt/X0zVL0K0ibXNqOeFHUguLdfFtzEQ9laSZsvrcOovtAGJx",
+
+            // Koc sequencia
+            // Ast
+            "qkItfaM625I/GEYcRrbYUQ==.QJs1R6pXw7lXEgHs.HZFZJrDJSb/stQIJ4m3DnpXq5h59SBvC6Yy2aHMU4Z4Zb/2YoR17",
+
+            // Coc
+            "OpjNORRX5KE5k94YFwyjlg==.WWMj4eCAABlOIlCu.oZUZl6YTHlT3Djah64pTtanoYtTvLEj9ODVi/2uow1GqzcYDyMKjqyUvGrk=",
+
+            // unl
+            "Zuq7NIitcR0zF9XdpIfHtA==.rwM7hAd05cbNFvTO.076DJitTuQ/pCYG1O6XsLsM4b3lTCxmsyNCQGRpilLjhCC4t92ZFOAMzDks=",
+            
+            //Russ
+            "ShWiEtuEmeBKe9gn6wsiQQ==.g0QAq0zpGFJf3dx7.uK5+w9nq8KnORjGh01pGo2sxAVSq29ZD9FkYqZbBn+kX2+pi3lknEVwR3ulooJJL776RCnlyuXb8SA7+81Y+/6UpAI9tiX/FrWa3+QRH1oQ5MkRDxwvrboERq5MnpVe/KGGv7IlvMpG4zA8z4WDfBQ==",
+
+            // Sag
+            "jBXEl9p3FT5ZwOeMmEQPcQ==.MEqu1V62v7haHZJE.ZCdGrp/aCethuT2li2T6GYr9IH7VwrWl3mJ4ifJo0QvZh0vhL7glTSt4CJc=",
+
+            // Tem
+            "hW2whoKnznoKnoVsWkgPDg==.5R/zoZMMyrG4bBB0.rIqCvMntkL9zVsih2slfARoQfZd3xaA4U26W5RTCVy3gOv/W7MnNERRJVzn2LkKdU/61Xv3YtnvDDX6Uw7WKjMnFOl7QaW5rskSiPbPP1CpQyq1AZMOpgqYMQKGmh+ecvX8nVrcNgFNE3yAcyaf9BA==",
+
+            // SB
+            "nbQdGlyXa5jr2h5x7E0Y/Q==.YC5ucDVCzz8XsGEY.SU8lN8cqWZ7ht9i+m3w7QWmjKA3WZWYHr4FU2tKYbEYvXw8jSOEnD8EDdch3mw8fgYPDDMkJx9kY5ma2IVMULYzsIrHyJ1gE63Z1rrD0K5fGHjSgf2MOFOi9xxUh28IZYGtiJn7sjXRXY9JAkfOVMA==",
+
+
+            //Lux
+            // Lux E
+            "5QdmKbo55bm+8PIAIvmLVA==.ftfk1hes1la049yY.s1KgPxCaWaaTSRRzMDo4Qpu6Elong7t0fOHwYaRfJG+T4M5cdNynPrBKCdxf+VV3ZmHgLKSjRPGtybzOMKgGjhfdK+RGYbAKApzL14WEdFnEubbwim66envrZXBeym7zJWjLirAaA+2s4VPXpW9xFg==",
+
+            //Ven
+            "d0P+gG1pn4fmzHmDuwKUJA==.dr2jdLTOvJ448GFw.zJQ5e8Ailpdh9AECbViGE+7goA==",
+
+            // Cop
+            "8i9cVB+NJ6dBrosc0eF0YA==.gun3iZFzI6Pu5CQo.Kqkcsw51tR3EQaWz1FKXK5F6+QGCEma08imuj9iKB6sm/v4IkIWxxQ==",
+
+            // ATre
+            "DWXUFUozGCHhoiNs4TvkFg==.YJlWVjFsd3+Pvc8b.3m70fJtJSbDQkGb2Dy7codt1MmFp6bmRCMlQzzbNXqY8TVdjtICc7O0nux8=",
+
+            // NX
+            "8zyUlqAedecWm0Yv2Yzf4g==.RjGQZ6E8cshyQWaY.WRGZQokTDM/3pB17dXoHIJ/jN2MCgn0gVDFCb1AebsP4c8f6pIwto56gj/M=",
+
+            // MY
+            "GI6rD20voVv6ezeYiHFAOQ==.gt/Qffr2qFLkMv/5.d+B50kut3oPEWOEyyJ6OUBPKYfThLisVnWG4R7BD9B4p+T/77CUt7WhC6mY=",
+
+            // JJ
+            "Oc62FpBJlGJFIeacG4+J7A==.sV0SMCgZiCeyZQUv.xUcg5eLdMgpHLpvaX2wCvSM0rO5WC5BMTt9hBpdPJqTdHAgwZFHtUB+SWWY=",
+
+            // Cart
+            "n3QhFryZqwAIJTt5wszOUg==.TMR2OrBZgEWCAQJb.srDE+y3/ZCr+fL74fQc5n89ietQvqkNajQvHSBysHdR8V5vLxlT5zAeIj14fPO6bQk4xOFPdeIeVVWs3OmbHZ26zJInJes1AYgO/n7G3r1zxrL8=",
+
+            // Cor
+            "Cp/FpFTDk6KHZ34etw7JXQ==.oWg9pK+jTRinRcGi./ORlkAKc0mGAP2QCDiugRAzOv72Q70tzLqBfJWYk9SC7l5k=",
+
+            // Au
+            "IpSr2KzYO1b3P/EyH3PcAg==.so2mqtrqns0H2j/I.z3Gganw53RlgEF2Xq19sJwx76VaFdwKPmXYralzrOZyhkcyoKn3bng==",
+
+            // Finale
+            "jbDXqm6FLPq9N2YQZYsb5A==.bGNEWjOeUDFUahTP.KSbOm1cMDO0R7Vy5yHjWVIWQcQXPYfb/V5BZofSDeLlMAhUm7YstGHtDK12U/BPaHjrGCiq1",
+            "6yNWb88cdmcEhL2rOExIJQ==.DL4t2sFvF9fNV75X.nuwL1Ri9EWFpQv4x40CvM790HdRGVUbWKkMLek5UZi5qLE7KqLkZUie4hDq7Ctf/b7qm",
+            "24e8xbGuQk1muJDt3FEt7Q==.BrXGGwbnHb8lSFN9.Hagax9DUtShBfSBUOfqHeDYFQ2QUBWxU7CkGJePFBEfjkdzL6XRQHi2XfurjOdLMhA==",
+            ];
+
+
+
+            // Isso daqui pode ser util caso não queira ficar esperando aparecer no site
+            // Cada bloco desse dá dica para algum codigo
+            const BLOCOS = [
+
+                [
+                    "— Droga, porque isso aconteceu comigo?",
+                    "Enquanto sangrava, caminhava para tentar achar abrigo",
+                    "— Se eu pelo menos, pelo menos, me lembrace do nome dela",
+                    "qual era o nome dela? Ela?"
+                ],
+                [
+                    "Rastejou até mim",
+                    "Sem perguntar minha direção",
+                    "Suas escamas prateadas",
+                    "Me guiaram quando segurei sua mão."
+                ],
+                [
+                    "Então, quando eu vi aquilo, eu sabia o que precisava saber",
+                    "Perdi meu guarda-chuva a muito tempo",
+                    "Mas isso não me impede",
+                    "De lutar contra o ciclone."
+                ],
+                [   
+                    "Qual segredo eu guardo?",
+                    "A verdade que esses textos são dicas",
+                    "Fonte de conhecimento para cada senha",
+                    "Ato de minha busca por poder",
+                    "no Decimo sinal de minha vida."
+                ],
+                [
+                    "— Ele, talvez tenha como entrar em contato.",
+                    "— Nós perdemos o sinal há muito tempo e...",
+                    "— Um número, um e-mail, não importa, ele não...",
+                    "— Se tivessimos, deveriamos mandar uma mensagem."
+                ],
+                [
+                    "Quem sabe outro nome",
+                    "De significa simalar, é claro",
+                    "Nunca se tem só um nome",
+                    "Um pseudonimo?"
+                ],
+                [
+                    "Mica, mica stella parva",
+                    "Te fulgere videre volo",
+                    "Alte, tam clara",
+                    "...",
+                    "Quod aliud verbum est pro stella?"
+                ],
+                [
+                    "Tá e se eu der uma senha de graça?",
+                    "Começa com Luz",
+                    "E termina com Estrela",
+                    "E tem 2 palavras."
+                ],
+                [
+                    "Busca astros?",
+                    "Busca uma luz estrela?",
+                    "Busca a estrela de dois nomes?",
+                    "A falsa estrela."
+                ],
+                [
+                    "Antes da ciencia",
+                    "Antes da magia",
+                    "Minha alquimia",
+                    "Seus signos desgastados."
+                ],
+                [
+                    "Isso sera mais forte que cobre",
+                    "Isso vai nos revolucionar",
+                    "Do fogo da forja",
+                    "Um novo metal nasce."
+                ],
+                [
+                    "P branco no vermelho",
+                    "A num fundo verde",
+                    "Então se segue uma senha."
+                ],
+                [
+                    "Nos último segundos da missão artemis",
+                    "Recebemos um codigo",
+                    "Antes de seus creditos."
+                ],
+                [
+                    "Letras importam",
+                    "Destas músicas, uma esconde",
+                    "Um par de olhos invisiveis"
+                ],
+                [
+                    "Fim da linha te disseram?",
+                    "Mas ainda restou algo",
+                    "De onde ela veio?"
+                ],
+                [
+                    "\"Ele sempre gostava de jogar cartas",
+                    "me lembro até hoje dd vez que jogamos a noite",
+                    "ao invez de dormir",
+                    "talvez, o tempo tenha se irritado\""
+                ],
+                [
+                    "Talvez signifique algo",
+                    "A maneira que foi organizado",
+                    "Ele no fim de tudo, quer ser achado",
+                    "A primeira letra de cada uma"
+                ],
+                [
+                    "Космос не слышит твоих криков",
+                    "Космос не видит твоих слез",
+                    "Он слышит только силу",
+                    "Пустоту своей безмерности"
+                ],
+                [
+                    "boa sorte",
+                    "     ♥   "
+                ]
+
+            ];
+
+            const FALHAS = [
+
+                "Código incorreto.",
+                "Está complicado?",
+                "Senha invalida.",
+                "Passou perto?",
+                "Mensagem de erro: 512.",
+                "Tentativas restantes: 3\n Brincadeira.",
+                "Que ideia foi essa?",
+                "Combinação rejeitada.",
+                "*Olhar de reprovação*.",
+                "As estrelas não estão do seu lado."
+
+            ];
+
+            const bytes = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+
+            async function abrir(codigo, senha) {
+
+                const [salt, iv, dados] = codigo.split('.').map(bytes);
+                const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveKey']);
+                const chave = await crypto.subtle.deriveKey( { name:'PBKDF2', salt, iterations:100000, hash:'SHA-256' }, base, { name:'AES-GCM', length:256 }, false, ['decrypt']);
+                const texto = await crypto.subtle.decrypt({ name:'AES-GCM', iv }, chave, dados);
+
+                return new TextDecoder().decode(texto);
+
+            }
+
+            // reinicia a animação da resposta
+            function animar(saida, classe) {
+
+                saida.className = '';
+                void saida.offsetWidth;
+                saida.className = classe;
+
+            }
+
+            document.getElementById('form').onsubmit = async e => {
+                e.preventDefault();
+
+                const senha = document.getElementById('senha').value.trim().toLowerCase();
+                const saida = document.getElementById('resposta');
+
+                for (const codigo of SEGREDOS) {
+
+                    try {
+                            
+                        const texto = await abrir(codigo, senha);
+
+                        if (/^https?:\/\/\S+$/.test(texto)) {
+
+                            const a = document.createElement('a');
+                            a.href = a.textContent = texto;
+                            saida.replaceChildren(a);
+
+                        } else {
+
+                            saida.textContent = texto;
+                        }
+
+                        animar(saida, 'aparecer');
+                        return;
+
+                    } catch {} // senha não serve para este código
+                }
+
+                saida.textContent = FALHAS[Math.floor(Math.random() * FALHAS.length)];
+                animar(saida, 'erro');
+
+            };
+
+            const PRIMEIRA = 10;      // segundos parado até começar
+            const ENTRE_VERSOS = 5;  // segundos entre um verso e outro
+            const ENTRE_BLOCOS = 15;  // quanto o poema completo fica na tela
+            const SILENCIO = 10;      // quanto a tela fica vazia antes do próximo
+
+            let bloco = -1, verso = 0, relogio, pendente;
+            const area = document.getElementById('dicas');
+
+            function esperar(segundos, acao) {
+
+                clearTimeout(relogio);
+                pendente = acao;
+                relogio = setTimeout(acao, segundos * 1000);
+
+            }
+
+            function sortearBloco() {
+
+                let novo;
+
+                do {
+
+                    novo = Math.floor(Math.random() * BLOCOS.length);
+
+                } while (novo === bloco && BLOCOS.length > 1);
+
+                return novo;
+
+            }
+
+            function mostrar() {
+
+                if (verso === 0) bloco = sortearBloco(); // só no começo do poema
+
+                const p = document.createElement('p');
+                p.textContent = BLOCOS[bloco][verso++];
+                area.appendChild(p);
+
+                if (verso < BLOCOS[bloco].length) {
+
+                    esperar(ENTRE_VERSOS, mostrar);
+
+                } else {
+
+                    esperar(ENTRE_BLOCOS, limpar);
+
+                }
+
+            }
+
+            function limpar() {
+
+                area.classList.add('sumindo'); // começa o fade out
+                esperar(2, apagar);            // espera o fade terminar
+            
+            }
+
+            function apagar() {
+
+                area.replaceChildren();
+                area.classList.remove('sumindo');
+                verso = 0;
+                esperar(SILENCIO, mostrar);
+
+            }
+
+            // se a pessoa digitar, adia o que viria em seguida
+            document.getElementById('senha').addEventListener('input', () => esperar(PRIMEIRA, pendente));
+            esperar(PRIMEIRA, mostrar);
+
+
+
+            // ---------- céu estrelado ----------
+
+            (() => {
+
+                const canvas = document.getElementById('estrelas');
+                const c = canvas.getContext('2d');
+                const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+                let L, A, estrelas = [], alvoX = 0, alvoY = 0, px = 0, py = 0;
+
+                function ajustar() {
+
+                    const dpr = Math.min(devicePixelRatio || 1, 2);
+                    L = innerWidth; A = innerHeight;
+                    canvas.width = L * dpr; canvas.height = A * dpr;
+                    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                    const n = Math.round(L * A / 5500);
+                    estrelas = Array.from({ length: n }, () => ({
+                        x: Math.random() * L, y: Math.random() * A,
+                        z: Math.random() * .9 + .1,           // profundidade
+                        f: Math.random() * Math.PI * 2,       // fase da cintilação
+                        v: Math.random() * .02 + .005
+                    }));
+
+                }
+
+                addEventListener('resize', ajustar);
+                addEventListener('pointermove', e => { alvoX = e.clientX / L - .5; alvoY = e.clientY / A - .5; });
+
+                const estrelaCadente = { ativa: false, x: 0, y: 0, vida: 0 };
+
+                function quadro() {
+
+                    c.clearRect(0, 0, L, A);
+                    px += (alvoX - px) * .04; py += (alvoY - py) * .04;
+
+                    for (const s of estrelas) {
+
+                        s.f += s.v;
+                        if (!reduzido) { s.y -= s.z * .08; if (s.y < -2) { s.y = A + 2; s.x = Math.random() * L; } }
+
+                        const x = s.x + px * s.z * 30, y = s.y + py * s.z * 30;
+                        const brilho = .35 + .65 * (Math.sin(s.f) * .5 + .5);
+
+                        c.beginPath();
+                        c.arc(x, y, s.z * 1.4, 0, 7);
+                        c.fillStyle = `rgba(215, 225, 255, ${brilho * s.z})`;
+                        c.fill();
+
+                    }
+
+                    // estrela cadente ocasional
+                    if (!reduzido) {
+
+                        if (!estrelaCadente.ativa && Math.random() < .0025) {
+                            Object.assign(estrelaCadente, { ativa: true, x: Math.random() * L * .8, y: Math.random() * A * .4, vida: 1 });
+                        }
+
+                        if (estrelaCadente.ativa) {
+
+                            const e = estrelaCadente;
+                            const g = c.createLinearGradient(e.x, e.y, e.x - 90, e.y - 45);
+                            g.addColorStop(0, `rgba(255,255,255,${e.vida})`);
+                            g.addColorStop(1, 'rgba(255,255,255,0)');
+                            c.strokeStyle = g; c.lineWidth = 1.6;
+                            c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x - 90, e.y - 45); c.stroke();
+                            e.x += 9; e.y += 4.5; e.vida -= .018;
+                            if (e.vida <= 0) e.ativa = false;
+
+                        }
+
+                    }
+
+                    requestAnimationFrame(quadro);
+
+                }
+
+                ajustar();
+                quadro();
+
+            })();
+
+
+
+            // ---------- música ambiente (gerada pelo navegador, sem arquivos) ----------
+
+            const Musica = (() => {
+
+                const botao = document.getElementById('som');
+                const VOLUME = .5;
+                let ctx, master, reverb, timerAcorde, timerSino, tocando = false;
+
+                // Lá menor: Am – F – C – G
+                const ACORDES = [
+                    [110, 220, 261.63, 329.63],
+                    [87.31, 174.61, 220, 261.63],
+                    [130.81, 261.63, 329.63, 392],
+                    [98, 196, 246.94, 293.66]
+                ];
+                const ESCALA = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5]; // pentatônica
+
+                let passo = 0;
+
+                function criarReverb() {
+
+                    const dur = 4, taxa = ctx.sampleRate, n = taxa * dur;
+                    const buf = ctx.createBuffer(2, n, taxa);
+
+                    for (let ch = 0; ch < 2; ch++) {
+                        const d = buf.getChannelData(ch);
+                        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8);
+                    }
+
+                    const conv = ctx.createConvolver();
+                    conv.buffer = buf;
+                    return conv;
+
+                }
+
+                function iniciar() {
+
+                    ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+                    master = ctx.createGain();
+                    master.gain.value = 0;
+
+                    const filtro = ctx.createBiquadFilter();
+                    filtro.type = 'lowpass';
+                    filtro.frequency.value = 1400;
+
+                    reverb = criarReverb();
+                    const molhado = ctx.createGain(); molhado.gain.value = .7;
+                    const seco = ctx.createGain(); seco.gain.value = .5;
+
+                    filtro.connect(seco).connect(master);
+                    filtro.connect(reverb).connect(molhado).connect(master);
+                    master.connect(ctx.destination);
+
+                    ctx.entrada = filtro;
+
+                }
+
+                function nota(freq, inicio, duracao, volume, tipo, ataque, saidaDeSom) {
+
+                    const o = ctx.createOscillator();
+                    const g = ctx.createGain();
+                    o.type = tipo; o.frequency.value = freq;
+                    o.detune.value = (Math.random() - .5) * 10;
+
+                    g.gain.setValueAtTime(0, inicio);
+                    g.gain.linearRampToValueAtTime(volume, inicio + ataque);
+                    g.gain.exponentialRampToValueAtTime(.0001, inicio + duracao);
+
+                    o.connect(g).connect(saidaDeSom || ctx.entrada);
+                    o.start(inicio); o.stop(inicio + duracao + .1);
+
+                }
+
+                function acorde() {
+
+                    const t = ctx.currentTime;
+
+                    for (const f of ACORDES[passo % ACORDES.length]) {
+                        nota(f, t, 9, .05, 'sine', 3);
+                        nota(f * 2.003, t, 9, .018, 'triangle', 3.5);
+                    }
+
+                    passo++;
+                    timerAcorde = setTimeout(acorde, 7500);
+
+                }
+
+                function sino() {
+
+                    const t = ctx.currentTime;
+                    const f = ESCALA[Math.floor(Math.random() * ESCALA.length)];
+                    nota(f, t, 3.5, .05, 'sine', .01);
+                    nota(f * 2.01, t, 2, .012, 'sine', .01);
+
+                    timerSino = setTimeout(sino, 2500 + Math.random() * 5000);
+
+                }
+
+                async function ligar() {
+
+                    if (!ctx) iniciar();
+                    await ctx.resume();
+
+                    if (!tocando) {
+                        tocando = true;
+                        acorde();
+                        timerSino = setTimeout(sino, 3000);
+                    }
+
+                    master.gain.cancelScheduledValues(ctx.currentTime);
+                    master.gain.linearRampToValueAtTime(VOLUME, ctx.currentTime + 4);
+
+                    botao.classList.add('tocando'); botao.classList.remove('mudo');
+                    guardar('on');
+
+                }
+
+                function desligar() {
+
+                    if (!ctx) return;
+
+                    master.gain.cancelScheduledValues(ctx.currentTime);
+                    master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
+                    master.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.5);
+
+                    clearTimeout(timerAcorde); clearTimeout(timerSino);
+                    tocando = false;
+
+                    setTimeout(() => { if (!tocando) ctx.suspend(); }, 1700);
+
+                    botao.classList.remove('tocando'); botao.classList.add('mudo');
+                    guardar('off');
+
+                }
+
+                function guardar(v) { try { localStorage.setItem('enigma-som', v); } catch {} }
+                function lembrar() { try { return localStorage.getItem('enigma-som'); } catch { return null; } }
+
+                botao.addEventListener('click', e => { e.stopPropagation(); tocando ? desligar() : ligar(); });
+
+                // navegadores só liberam áudio depois de um gesto: começa na primeira interação
+                // (a menos que a pessoa tenha silenciado numa visita anterior)
+                if (lembrar() !== 'off') {
+
+                    const primeiro = e => {
+                        if (e.target === botao) return;
+                        removeEventListener('pointerdown', primeiro);
+                        removeEventListener('keydown', primeiro);
+                        if (!tocando) ligar();
+                    };
+
+                    addEventListener('pointerdown', primeiro);
+                    addEventListener('keydown', primeiro);
+
+                }
+
+            })();
+
+        </script>
+
+    </body>
+
+</html>
