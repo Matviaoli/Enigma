@@ -443,11 +443,6 @@
             }
             const URL_REGISTRO = 'https://script.google.com/macros/s/AKfycbxX7Z17pjWoOHHZiQ3Ygcr4gXVLk5X4LLYEo4-KLGLQaKieipp_lvkPWAVsrkQHWg4G/exec';
 
-            const ipPronto = fetch('https://api.ipify.org?format=json')
-                .then(r => r.json())
-                .then(d => d.ip)
-                .catch(() => 'desconhecido');
-            
             async function registrar(senha, acertou) {
                 if (!senha) return;
                 try {
@@ -455,11 +450,13 @@
                         method: 'POST',
                         mode: 'no-cors',
                         keepalive: true,
-                        body: JSON.stringify({ senha, acertou, ip: await ipPronto })
+                        body: JSON.stringify({ senha, acertou })
                     });
-                } catch {} // se o registro falhar, o enigma continua funcionando
+                } catch (erro) {
+                    console.error('Falha no registro:', erro);
+                }
             }
-            
+                        
             document.getElementById('form').onsubmit = async e => {
                 e.preventDefault();
 
